@@ -80,6 +80,14 @@ class CloneCoreRootTest(unittest.TestCase):
 
 
 class ClaudeMdRootTest(unittest.TestCase):
+    def test_step_five_starts_with_core_owner_contact_and_keeps_the_pr_loop(self):  # b.aan
+        step = " ".join(self.step(5).split("\n## Update\n", 1)[0].split())
+        opening = step.split("read-only intake", 1)[0]
+        self.assertTrue(said(opening, r"follow|use|apply", r"setup_box/SKILL\.md", r"Owner contact first"))
+        for phrase in ("read-only intake", "poll loop", "review the owner's setup PR", "merges",
+                       "from the top", "Slack credentials", "human commands"):
+            self.assertIn(phrase, step)
+
     def test_setup_refreshes_before_using_core_instructions(self):
         # b.3ak: a fresh entry must refresh an old core before installing/reading its onboarding.
         setup = (REPO / "CLAUDE.md").read_text().split("\n## Update\n", 1)[0]
