@@ -48,6 +48,14 @@
     "Read(~/.config/gh/**)",
     "Edit(~/.config/gh/**)",
     "Read(~/.secrets/**)",
-    "Edit(~/.secrets/**)"
+    "Edit(~/.secrets/**)",
+    "Edit(~/.local/libexec/box-admin/**)",
+    "Edit(~/.local/state/box-admin/claude-shell/**)",
+    "Write(~/.local/state/box-admin/claude-shell/**)",
+    "Edit(~/.config/agent-director/**)",
+    "Edit(~/.agent-director/**)",
+    "Edit(~/**/.claude/settings*.json)",
+    "Edit(~/.claude*/settings*.json)",
+    "Edit(//tmp/**/.claude/settings*.json)"
   ]
 }
