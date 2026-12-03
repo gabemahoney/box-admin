@@ -10,7 +10,7 @@ if [ -z "${BOX_ADMIN_ROOT:-}" ] && [ ! -d "$dest/.git" ] && [ -d "$old/.git" ]; 
   dest="$old"
   echo "clone-core: migration pending: setup_box step 1 needs human approval to move the existing layout." >&2
 fi
-if [ -d "$dest/.git" ]; then echo "clone-core: core is already at $dest" >&2; echo "$dest"; exit 0; fi
+if [ -d "$dest/.git" ]; then echo "clone-core: core exists at $dest; not fetched here; setup's box_pull refreshes it." >&2; echo "$dest"; exit 0; fi
 t="${GH_TOKEN_PERSONAL:-}"
 if [ -z "$t" ] && command -v gh >/dev/null; then
   t="$(env -u GH_TOKEN -u GITHUB_TOKEN gh auth token --hostname github.com --user gabemahoney 2>/dev/null)"

@@ -7,6 +7,13 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 URL = "https://github.com/gabemahoney/box-admin-core.git"
 
 
+def said(text, *patterns):
+    """All patterns must describe one decision sentence, preserving backticked commands."""
+    text = re.sub(r"`[^`]*`", lambda m: m.group(0).replace(". ", "\0"), text)
+    return any(all(re.search(pattern, sentence, re.I) for pattern in patterns)
+               for sentence in re.split(r"(?<=\.)\s+", text))
+
+
 class CloneCoreRootTest(unittest.TestCase):
     def run_clone_core(self, tmp, cores, root=None, git_exit=0):
         """Run clone-core with HOME=<tmp>/home, each core holding a .git dir, stub git exiting git_exit;
@@ -44,6 +51,9 @@ class CloneCoreRootTest(unittest.TestCase):
                     self.assertTrue(git.endswith(f"clone -q {URL} {tmp / expected}\n"), git)
                 else:
                     self.assertEqual(git, "")
+                    # b.3ak: finding a checkout must not imply it is current; setup owns the fetch.
+                    self.assertTrue(said(err, r"(?:not|no|without|defer)[^.\n]*fetch",
+                                         r"setup[^\n]*box_pull|box_pull[^\n]*setup"), err)
                 if expected == old:
                     self.assertTrue((tmp / old / ".git").is_dir())
                     self.assertFalse((tmp / new).parent.exists())
@@ -70,6 +80,59 @@ class CloneCoreRootTest(unittest.TestCase):
 
 
 class ClaudeMdRootTest(unittest.TestCase):
+    def test_setup_refreshes_before_using_core_instructions(self):
+        # b.3ak: a fresh entry must refresh an old core before installing/reading its onboarding.
+        setup = (REPO / "CLAUDE.md").read_text().split("\n## Update\n", 1)[0]
+        found = re.search(r'`(BOX_ADMIN_ROOT="\$\{C%/\*\}" "\$C/box_pull")`', setup)
+        self.assertIsNotNone(found, "entry setup needs a normal box_pull compatibility preflight")
+        self.assertLess(setup.index('set `C="<that path>"`'), found.start())
+        for action in ('mkdir -p ~/.claude/skills', 'python3 "$C/bootstrap"'):
+            self.assertLess(found.start(), setup.index(action), f"refresh must precede {action}")
+        preflight = setup[setup.index('set `C="<that path>"`'):setup.index('mkdir -p ~/.claude/skills')]
+        for patterns in ((r"before fetching", r"release lock", r"held.lock"),
+                         (r"unfinished migration", r"stops dependent setup")):
+            self.assertTrue(said(preflight.split("`" + found.group(1) + "`", 1)[0], *patterns), patterns)
+        # Exit zero can include refusals; retain their causes and completed moves before stopping.
+        for patterns in ((r"exit 0", r"stop on any `left:` row", r"exact cause", r"except `left: missing`", r"declared Layer Clone"),
+                         (r"\bcore\b", r"\bentry\b", r"require.*checkout rows", r"each `current`\s+or\s+`updated`",
+                          r"detected layer|layer's row when one is detected"),
+                         (r"missing (?:required )?rows", r"non.?zero exit", r"incomplete output", r"stop setup", r"completed ranges"),
+                         (r"require", r"final (?:single|one)", r"`layer:` type", r"existing boxes"),
+                         (r"re-?read", r"entry CLAUDE\.md", r"setup_box SKILL\.md", r"after the pull")):
+            with self.subTest(contract=patterns):
+                self.assertTrue(said(preflight, *patterns), patterns)
+        # Only declared Layer Clones are exempt: the detected layer names their configuration, not an exempt checkout.
+        exception = re.search(r"(?i)\bexcept\s+`left: missing`(.*?)(?:\.\s|$)", preflight)
+        self.assertIsNotNone(exception)
+        targets = re.sub(r"(?i)declared Layer Clone|detected layer(?:'s)?", "", exception.group(1))
+        self.assertNotRegex(targets, r"(?i)\b(?:core|entry|layer)\b")
+
+    def test_core_without_executable_box_pull_stops_before_legacy_setup(self):
+        # b.3ak: an old core cannot supply its own new preflight; never hand off to its stale code.
+        setup = (REPO / "CLAUDE.md").read_text().split("\n## Update\n", 1)[0]
+        guard = re.search(r'(?:\[\[?|test)\s+(?:!\s+)?-x\s+"\$C/box_pull"', setup)
+        self.assertIsNotNone(guard, "entry must reject a core without executable box_pull")
+        self.assertLess(guard.start(), setup.find('BOX_ADMIN_ROOT="${C%/*}" "$C/box_pull"'))
+        self.assertTrue(said(setup, r"-x", r"stop", r"too old|predat|cannot refresh|can't refresh", r"## Update",
+                             r"never run the old bootstrap/onboarding/setup"))
+
+    def test_no_layer_entry_bootstraps_and_refreshes_before_installing_onboarding(self):
+        # b.3ak blocker: entry still requires itself; a missing layer takes the fresh-install branch before onboarding.
+        setup = self.step(2)
+        for patterns in ((r"No type is allowed only", r"genuinely new installation", r"new-layer request or supplied layer URL",
+                          r"none of step 4's existing-box signs"),
+                         (r"Only when a layer is detected", r"resolve K", r"with no layer.*no layer-derived K"),
+                         (r"\bCore\b", r"invoking entry", r"require.*checkout rows", r"each `current` or `updated`",
+                          r"detected layer|layer's row when one is detected"),
+                         (r"no-entry exception", r"core setup and update_box", r"never applies to this entry flow"),
+                         (r"stop on entry-selection ambiguity", r"even if this entry was selected", r"entry checkout was not selected"),
+                         (r"With `layer: none`", r"go directly to step 4", r"bootstrap branch",
+                          r"fresh layer-aware preflight before onboarding", r"intake", r"ordinary setup")):
+            self.assertTrue(said(setup, *patterns), patterns)
+        self.assertLess(setup.index("With `layer: none`"), setup.index("Otherwise install box-onboarding"))
+        self.assertTrue(said(self.step(4), r"start a new setup_box run", r"full refresh preflight",
+                             r"initial entry result had no layer", r"cannot certify"))
+
     def test_update_guards_session_source(self):  # b.8ox
         update = (REPO / "CLAUDE.md").read_text().split("\n## Update\n", 1)[1].split("\n## ", 1)[0]
         self.assertEqual(re.findall(r"`(\. ~/\.secrets/session\.bash[^`]*)`", update),

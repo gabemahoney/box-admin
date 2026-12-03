@@ -8,11 +8,12 @@ github.com/gabemahoney/box-admin into ~/projects/box-admin and follow it; layer 
 in the README of your box type's layer repo; without it, Claude asks for it. Claude clones the private
 core repo with the box's GitHub token (or walks you through a quick gh sign-in), bootstraps that layer and
 carries on. If the bootstrap fails, Claude shows what it printed and stops. Tokens are never printed or
-pasted into a chat. On existing boxes, setup_box checks the layout before bootstrap.
+pasted into a chat. Setup refreshes checkouts before proceeding. On existing boxes, setup_box checks
+the layout before bootstrap.
 
 That start line is enough: if the layer has no `SKILL.md` or no `hosts/<host>/`, Claude opens a
 read-only intake PR, polls it and the layer every few minutes, answers comments and reviews the owner's
-setup PR. When that PR merges to the layer's `main`, Claude pulls and reruns setup_box from the top.
+setup PR. When that PR merges to the layer's `main`, Claude reruns setup_box from the top, including its refresh.
 At human-only steps (tokens, AD migration, Slack credentials and Claude sign-in), it gives exact commands
 with hidden `read -rs` prompts for secrets, waits, then carries on. It reports on the PR until setup runs clean.
 
